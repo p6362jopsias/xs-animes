@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>XS ANIMES</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<!-- Firebase -->
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+import { 
+  getFirestore, doc, setDoc, getDocs, collection 
+} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+import { 
+  getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut 
+} from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+
+const firebaseConfig = {
+    apiKey: "AIzaSyB47wT_KtLp0l7EihGmY3t3LFT0h3T5hlk",
+    authDomain: "xs-animes.firebaseapp.com",
+    projectId: "xs-animes",
+    storageBucket: "xs-animes.firebasestorage.app",
+    messagingSenderId: "412411552152",
+    appId: "1:412411552152:web:3b61f74b9600aeb0514bed"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const auth = getAuth();
+
+const ADMIN_EMAIL = "josiasp634@gmail.com";
+
+
+// ======================== LOGIN ============================
+function login(){
+    const email = document.getElementById("email").value;
+    const senha = document.getElementById("senha").value;
+
+    signInWithEmailAndPassword(auth, email, senha)
+      .then(() => alert("Login OK"))
+      .catch(() => alert("Erro no login, verifique."));
+}
+
+onAuthStateChanged(auth, user => {
+  if(user && user.email === ADMIN_EMAIL){
+      document.getElementById("admin").style.display = "block";
+      document.getElementById("login").style.display = "none";
+  } else {
+      document.getElementById("admin").style.display = "none";
+      document.getElementById("login").style.display = "block";
+  }
+});
+
+function sair(){
+    signOut(auth);
+}
+
+
+// ======================== SALVAR ANIME ============================
+async function salvarAnime(){
+    const nome = document.getElementById("animeNome").value;
+    const capa = document.getElementById("animeCapa").value;
+
+    if(nome === "" || capa === "") return alert("Preencha tudo!");
+
+    await setDoc(doc(db, "animes", nome), {
+        nome: nome,
+        capa: capa
+    });
+
+    alert("Anime salvo!");
+}
+
+
+// =================== SALVAR TEMPORADA ======================
+async function salvarTemp(){
+    const anime = document.getElementById("tempAnime").value;
+    const temp = document.getElementById("tempNum").value;
+
+    await setDoc(doc(db, `animes/${anime}/temporadas`, temp), {
+        numero: temp
+    });
+
+    alert("Temporada salva!");
+}
+
+
+// ================= SALVAR EPISÓDIO =========================
+async function salvarEp(){
+    const anime = document.getElementById("epAnime").value;
+    const temp = document.getElementById("epTemp").value;
+    const ep = document.getElementById("epNum").value;
+    const link = document.getElementById("epLink").value;
+
+    await setDoc(doc(db, `animes/${anime}/temporadas/${temp}/episodios`, ep), {
+        numero: ep,
+        link: link
+    });
+
+    alert("Episódio salvo!");
+}
+
+
+// ======================== LISTAR ANIMES ============================
+async function carregarAnimes(){
+    const lista = document.getElementById("lista");
+    lista.innerHTML = "";
+
+    const snap = await getDocs(collection(db, "animes"));
+    snap.forEach(docu => {
+        const a = docu.data();
+        lista.innerHTML += `
+            <div class="anime" onclick="abrirAnime('${a.nome}')">
+                <img src="${a.capa}">
+                <p>${a.nome}</p>
+            </div>
+        `;
+    });
+}
+
+window.abrirAnime = async function(anime){
+    const t = prompt("Qual temporada você quer ver?");
+    if(!t) return;
+
+    const eps = await getDocs(collection(db, `animes/${anime}/temporadas/${t}/episodios`));
+
+    let html = `<h2>${anime} – Temporada ${t}</h2>`;
+    eps.forEach(ep => {
+        const e = ep.data();
+        html += `
+            <button onclick="assistir('${e.link}')">
+                Episódio ${e.numero}
+            </button><br><br>
+        `;
+    });
+
+    document.body.innerHTML = html;
+}
+
+window.assistir = function(link){
+    document.body.innerHTML = `
+        <h2>Player</h2>
+        <iframe width="100%" height="300" src="${link}" allowfullscreen></iframe>
+        <button onclick="location.reload()">Voltar</button>
+    `;
+}
+
+
+// ======================= INICIAR ============================
+setTimeout(()=>carregarAnimes(), 1500);
+
+</script>
+
+<style>
+body { font-family: Arial; background: #111; color: #fff; }
+input, button { width: 90%; padding: 10px; margin: 10px; }
+.anime { display: inline-block; margin: 10px; text-align: center; }
+.anime img { width: 120px; border-radius: 10px; }
+#admin { display: none; background: #222; padding: 10px; }
+</style>
+
+</head>
+<body>
+
+<h1>XS ANIMES</h1>
+
+<!-- ============ LOGIN ============ -->
+<div id="login">
+    <h2>Login Admin</h2>
+    <input id="email" placeholder="Email">
+    <input id="senha" placeholder="Senha" type="password">
+    <button onclick="login()">Entrar</button>
+</div>
+
+<!-- ============ ADMIN PAINEL ============ -->
+<div id="admin">
+
+    <button onclick="sair()">Sair</button>
+
+    <h2>Adicionar Anime</h2>
+    <input id="animeNome" placeholder="Nome do anime">
+    <input id="animeCapa" placeholder="URL da capa">
+    <button onclick="salvarAnime()">Salvar Anime</button>
+
+    <h2>Adicionar Temporada</h2>
+    <input id="tempAnime" placeholder="Nome do anime">
+    <input id="tempNum" placeholder="Número da temporada">
+    <button onclick="salvarTemp()">Salvar Temporada</button>
+
+    <h2>Adicionar Episódio</h2>
+    <input id="epAnime" placeholder="Nome do anime">
+    <input id="epTemp" placeholder="Temporada">
+    <input id="epNum" placeholder="Número do episódio">
+    <input id="epLink" placeholder="Link do vídeo">
+    <button onclick="salvarEp()">Salvar Episódio</button>
+</div>
+
+
+<h2>Lista de Animes</h2>
+<div id="lista"></div>
+
+
+</body>
+</html>
